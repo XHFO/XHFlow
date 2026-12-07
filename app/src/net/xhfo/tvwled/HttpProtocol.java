@@ -3,6 +3,7 @@ package net.xhfo.tvwled;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.LinkedHashMap;
@@ -67,6 +68,9 @@ final class HttpProtocol {
         return new Request(method,path,headers,body);
     }
     static void authorize(Request request,String token,String currentHost,int port) throws Failure {
+        authorize(request,token,currentHost,port,null);
+    }
+    static void authorize(Request request,String token,String currentHost,int port,InetAddress client) throws Failure {
         String host=request.headers.get("host");
         boolean trusted=(currentHost!=null&&host!=null&&host.equals(currentHost+":"+port))||("127.0.0.1:"+port).equals(host)||("localhost:"+port).equals(host);
         if(!trusted)throw new Failure(403,"Unexpected Host");
@@ -74,8 +78,22 @@ final class HttpProtocol {
         if(origin!=null&&!origin.equals("http://"+host))throw new Failure(403,"Unexpected Origin");
         if(request.path.startsWith("/api/")){
             String supplied=request.headers.get("x-tvwled-token");
-            if(supplied==null||!MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8),supplied.getBytes(StandardCharsets.UTF_8)))throw new Failure(401,"Pair this browser using the QR code on the TV");
+            boolean tokenOk=supplied!=null&&MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8),supplied.getBytes(StandardCharsets.UTF_8));
+            if(tokenOk)return;
+            // Companion apps on the same private LAN (e.g. MiTV Volume) may omit the
+            // QR pairing code when they already target this TV's LAN address.
+            if(isPrivateLan(client))return;
+            throw new Failure(401,"Pair this browser using the QR code on the TV");
         }
+    }
+    /** RFC1918 / loopback only — keeps the QR token meaningful for non-LAN clients. */
+    static boolean isPrivateLan(InetAddress address){
+        if(address==null)return false;
+        if(address.isLoopbackAddress()||address.isAnyLocalAddress())return true;
+        byte[] bytes=address.getAddress();
+        if(bytes.length!=4)return false;
+        int a=bytes[0]&0xff,b=bytes[1]&0xff;
+        return a==10||(a==172&&b>=16&&b<=31)||(a==192&&b==168);
     }
     static String reason(int status){
         switch(status){case 200:return "OK";case 400:return "Bad Request";case 401:return "Unauthorized";case 403:return "Forbidden";case 404:return "Not Found";case 405:return "Method Not Allowed";case 408:return "Request Timeout";case 409:return "Conflict";case 411:return "Length Required";case 413:return "Payload Too Large";case 415:return "Unsupported Media Type";case 431:return "Request Header Fields Too Large";case 503:return "Service Unavailable";default:return "Internal Server Error";}

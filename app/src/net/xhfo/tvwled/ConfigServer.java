@@ -95,7 +95,7 @@ final class ConfigServer implements AutoCloseable {
                     @Override public int read() throws IOException {check();return raw.read();}
                     @Override public int read(byte[] b,int off,int length) throws IOException {check();return raw.read(b,off,length);}
                 };
-                HttpProtocol.Request request=HttpProtocol.read(timed);HttpProtocol.authorize(request,token,localAddress(),PORT);
+                HttpProtocol.Request request=HttpProtocol.read(timed);HttpProtocol.authorize(request,token,localAddress(),PORT,client.getInetAddress());
                 if(request.path.startsWith("/api/")){
                     JSONObject result=api(request);respond(client,200,"application/json; charset=utf-8",result==null?"null".getBytes(StandardCharsets.UTF_8):result.toString().getBytes(StandardCharsets.UTF_8));
                 }else{
