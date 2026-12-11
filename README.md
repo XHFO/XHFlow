@@ -152,11 +152,11 @@ docs/ci.example.yml    可选的 CI 模板（尚未启用）
 
 ## 局域网 API
 
-API 由电视本机 8768 端口提供。浏览器配置页仍需二维码中的 `X-TVWLED-Token`；**同一私有局域网内的伴侣应用**（如 MiTV Volume）只要 Host 指向本机地址，即可省略配对码。写请求使用 JSON，并受私网来源、Host 与同源校验约束。无凭据的网页为本地演示，不会发设备请求。
+API 由电视本机 8768 端口提供。浏览器配置页仍需二维码中的 `X-TVWLED-Token`。**同一私有局域网内的伴侣应用**（如 MiTV Volume）可通过 `POST /api/companion/pair` 自动领取持久伴侣凭证（请求头 `X-TVWLED-Companion`），也可在私网 Host 正确时临时免密访问。写请求使用 JSON，并受私网来源、Host 与同源校验约束。无凭据的网页为本地演示，不会发设备请求。
 
 | 路由 | 用途 |
 | --- | --- |
-| `GET /api/status` | 请求状态、实际输出、暂停原因、已确认输入源、当前场景、电源回读、保存/活动配置指纹 |
+| `GET /api/status` | 请求状态、实际输出、暂停原因、已确认输入源、当前场景、电源回读、保存/活动配置指纹；含 `supportsCompanionPair` |
 | `GET /api/config` | 完整保存配置或 `null` |
 | `GET /api/editor` | 同一快照中的完整配置与保存指纹，供编辑器建立一致基线 |
 | `POST /api/config` | 仅保存并返回本次保存指纹；支持 `If-Match` 条件写入，不隐式开启同步 |
@@ -165,15 +165,16 @@ API 由电视本机 8768 端口提供。浏览器配置页仍需二维码中的 
 | `POST /api/stop` | 停止同步，保留配置后台 |
 | `POST /api/probe` | 读取指定私网 WLED 的信息；请求带 `"type":"yeelight"` 时改为验证挂灯的令牌通道 |
 | `POST /api/discover` | SSDP 扫描局域网中支持氛围灯控制的 Yeelight |
+| `POST /api/companion/pair` | 私网伴侣自动配对：签发 `companionToken`（仅 RFC1918/loopback；不要求已有 token） |
 | `GET /api/preview` | 原始 20/40 点颜色及有效画面区域；暂停、失败、过期时不可用 |
 
 `enabled` 表示用户开启意图，`running` 表示有新鲜取色和近期实际发包。指纹一致只证明活动配置已经加载，不证明当前接口允许、灯带已接收或视觉效果正确。DDP 是 UDP，无接收回执。
 
-当前编辑器使用 `If-Match` 避免静默覆盖其他页面的修改，冲突返回 HTTP 409。状态中的 `supportsConditionalSave`、`supportsSafeApply` 和 `supportsEditorSnapshot` 用于识别相应能力。连接不支持安全自动应用的旧版电视时会提示升级或手动应用，不以自动保存重新开启灯光。
+当前编辑器使用 `If-Match` 避免静默覆盖其他页面的修改，冲突返回 HTTP 409。状态中的 `supportsConditionalSave`、`supportsSafeApply`、`supportsEditorSnapshot` 与 `supportsCompanionPair` 用于识别相应能力。Mac 伴侣自动配对需要 **0.6.3+** APK；连接不支持安全自动应用的旧版电视时会提示升级或手动应用，不以自动保存重新开启灯光。
 
 ## 验证
 
-0.6.2 的更新与升级方式见 [版本说明](docs/RELEASE-0.6.2.md)。黑区过滤、黑位保护、静默恢复与条件灯控的真机记录，以及界面与自动保存的历史验证，见 [验证记录](docs/VALIDATION.md)。圆角、分组与兼容回退说明见 [界面调整说明](docs/UI-REFINEMENT.md)。
+0.6.3 起支持伴侣自动配对；0.6.2 及更早版本的更新与升级方式见 [版本说明](docs/RELEASE-0.6.2.md)。黑区过滤、黑位保护、静默恢复与条件灯控的真机记录，以及界面与自动保存的历史验证，见 [验证记录](docs/VALIDATION.md)。圆角、分组与兼容回退说明见 [界面调整说明](docs/UI-REFINEMENT.md)。
 
 ## 许可
 

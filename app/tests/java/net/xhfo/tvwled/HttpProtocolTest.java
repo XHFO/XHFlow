@@ -15,12 +15,25 @@ public final class HttpProtocolTest {
         HttpProtocol.authorize(parse("POST /api/start HTTP/1.1\r\n"+host+auth+"Origin: http://192.168.1.80:8768\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}"),TOKEN,"192.168.1.80",8768);passed++;
         // Private-LAN companion clients may omit the QR token when Host already matches the TV.
         HttpProtocol.authorize(parse("GET /api/status HTTP/1.1\r\n"+host+"\r\n"),TOKEN,"192.168.1.80",8768,InetAddress.getByName("192.168.1.20"));passed++;
+        // IPv4-mapped IPv6 peers must still count as private LAN.
+        byte[] mapped=new byte[]{0,0,0,0,0,0,0,0,0,0,(byte)0xff,(byte)0xff,(byte)192,(byte)168,1,30};
+        HttpProtocol.authorize(parse("GET /api/status HTTP/1.1\r\n"+host+"\r\n"),TOKEN,"192.168.1.80",8768,InetAddress.getByAddress(mapped));passed++;
+        // Companion header accepted when verify flag is true.
+        StringBuilder companion=new StringBuilder(64);for(int i=0;i<64;i++)companion.append('a');
+        HttpProtocol.authorize(parse("GET /api/status HTTP/1.1\r\n"+host+"X-TVWLED-Companion: "+companion+"\r\n\r\n"),TOKEN,"192.168.1.80",8768,InetAddress.getByName("8.8.8.8"),true);passed++;
+        // Pair bootstrap only on private LAN.
+        HttpProtocol.authorize(parse("POST /api/companion/pair HTTP/1.1\r\n"+host+"Content-Type: application/json\r\nContent-Length: 2\r\n\r\n{}"),TOKEN,"192.168.1.80",8768,InetAddress.getByName("192.168.1.20"));passed++;
+        try{
+            HttpProtocol.authorize(parse("POST /api/companion/pair HTTP/1.1\r\n"+host+"Content-Type: application/json\r\nContent-Length: 2\r\n\r\n{}"),TOKEN,"192.168.1.80",8768,InetAddress.getByName("8.8.8.8"));
+            throw new AssertionError("pair from public IP");
+        }catch(HttpProtocol.Failure failure){check(failure.status==401,"pair public denied");}
         authFail(401,"GET /api/status HTTP/1.1\r\n"+host+"\r\n");
         authFail(401,"GET /api/status HTTP/1.1\r\n"+host+"X-TVWLED-Token: wrong\r\n\r\n");
         authFail(403,"GET /api/status HTTP/1.1\r\n"+host+auth+"Origin: https://foreign.example\r\n\r\n");
         authFail(403,"GET /api/status HTTP/1.1\r\nHost: foreign.example\r\n"+auth+"\r\n");
         authFail(403,"GET /api/status HTTP/1.1\r\n"+host+auth+"Origin: null\r\n\r\n");
         check(HttpProtocol.isPrivateLan(InetAddress.getByName("192.168.0.2")),"private 192.168");
+        check(HttpProtocol.isPrivateLan(InetAddress.getByAddress(mapped)),"mapped private");
         check(!HttpProtocol.isPrivateLan(InetAddress.getByName("8.8.8.8")),"public not private");
         fail(404,"GET /../private HTTP/1.1\r\n"+host+"\r\n");
         fail(404,"GET /%2e%2e/private HTTP/1.1\r\n"+host+"\r\n");

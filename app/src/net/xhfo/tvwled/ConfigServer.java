@@ -95,7 +95,11 @@ final class ConfigServer implements AutoCloseable {
                     @Override public int read() throws IOException {check();return raw.read();}
                     @Override public int read(byte[] b,int off,int length) throws IOException {check();return raw.read(b,off,length);}
                 };
-                HttpProtocol.Request request=HttpProtocol.read(timed);HttpProtocol.authorize(request,token,localAddress(),PORT,client.getInetAddress());
+                HttpProtocol.Request request=HttpProtocol.read(timed);
+                SharedPreferences authPrefs=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE);
+                String companion=request.headers.get(HttpProtocol.COMPANION_HEADER);
+                boolean companionOk=CompanionTokens.verify(authPrefs,companion);
+                HttpProtocol.authorize(request,token,localAddress(),PORT,client.getInetAddress(),companionOk);
                 if(request.path.startsWith("/api/")){
                     JSONObject result=api(request);respond(client,200,"application/json; charset=utf-8",result==null?"null".getBytes(StandardCharsets.UTF_8):result.toString().getBytes(StandardCharsets.UTF_8));
                 }else{
@@ -163,6 +167,11 @@ final class ConfigServer implements AutoCloseable {
             for(JSONObject device:YeelightAmbient.discover(context,1800))devices.put(device);
             return new JSONObject().put("ok",true).put("devices",devices);
         }
+        if(request.method.equals("POST")&&request.path.equals("/api/companion/pair")){
+            SharedPreferences prefs=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE);
+            JSONObject body=new JSONObject(new String(request.body,StandardCharsets.UTF_8));
+            return CompanionTokens.pair(prefs,body);
+        }
         synchronized(CONFIG_LOCK){return configurationApi(request);}
     }
     private JSONObject configurationApi(HttpProtocol.Request request) throws Exception {
@@ -172,7 +181,9 @@ final class ConfigServer implements AutoCloseable {
         if(request.method.equals("GET")&&request.path.equals("/api/preview"))return new JSONObject(AmbientService.preview());
         if(request.method.equals("GET")&&request.path.equals("/api/status")){
             JSONObject result=new JSONObject(AmbientService.status()).put("enabled",prefs.getBoolean("enabled",false)).put("autoStart",prefs.getBoolean("autoStart",true)).put("serverEnabled",prefs.getBoolean("serverEnabled",false)).put("connection",connection).put("serverUrl",pairingUrl(context))
-                .put("supportsConditionalSave",true).put("supportsSafeApply",true).put("supportsEditorSnapshot",true);
+                .put("supportsConditionalSave",true).put("supportsSafeApply",true).put("supportsEditorSnapshot",true)
+                .put("supportsCompanionPair",true).put("companionProtocol",CompanionTokens.PROTOCOL)
+                .put("tvInstanceId",CompanionTokens.instanceId(prefs));
             String raw=prefs.getString("layout","");if(!raw.isEmpty()){
                 LayoutConfig layout=new LayoutConfig(raw);result.put("savedAddress",layout.address).put("savedLedCount",layout.ledCount).put("savedConfigFingerprint",layout.fingerprint)
                     .put("pendingApply",!layout.fingerprint.equals(result.optString("appliedConfigFingerprint","")));

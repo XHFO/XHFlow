@@ -13,6 +13,7 @@ import java.util.Map;
 /** Small strict HTTP/1 parser shared by the Android server and host-side protocol tests. */
 final class HttpProtocol {
     static final int MAX_BODY=131072,MAX_HEADERS=16384;
+    static final String COMPANION_HEADER="x-tvwled-companion";
     static final class Failure extends IOException {
         final int status;
         Failure(int status,String message){super(message);this.status=status;}
@@ -68,32 +69,56 @@ final class HttpProtocol {
         return new Request(method,path,headers,body);
     }
     static void authorize(Request request,String token,String currentHost,int port) throws Failure {
-        authorize(request,token,currentHost,port,null);
+        authorize(request,token,currentHost,port,null,false);
     }
     static void authorize(Request request,String token,String currentHost,int port,InetAddress client) throws Failure {
+        authorize(request,token,currentHost,port,client,false);
+    }
+    static void authorize(Request request,String token,String currentHost,int port,InetAddress client,boolean companionOk) throws Failure {
         String host=request.headers.get("host");
         boolean trusted=(currentHost!=null&&host!=null&&host.equals(currentHost+":"+port))||("127.0.0.1:"+port).equals(host)||("localhost:"+port).equals(host);
         if(!trusted)throw new Failure(403,"Unexpected Host");
         String origin=request.headers.get("origin");
         if(origin!=null&&!origin.equals("http://"+host))throw new Failure(403,"Unexpected Origin");
         if(request.path.startsWith("/api/")){
+            // Bootstrap: private-LAN companion pairing must work without an existing token.
+            if(request.path.equals("/api/companion/pair")){
+                if(!isPrivateLan(client))throw new Failure(401,"Companion pairing is limited to the private LAN");
+                return;
+            }
             String supplied=request.headers.get("x-tvwled-token");
             boolean tokenOk=supplied!=null&&MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8),supplied.getBytes(StandardCharsets.UTF_8));
             if(tokenOk)return;
+            if(companionOk)return;
             // Companion apps on the same private LAN (e.g. MiTV Volume) may omit the
             // QR pairing code when they already target this TV's LAN address.
             if(isPrivateLan(client))return;
             throw new Failure(401,"Pair this browser using the QR code on the TV");
         }
     }
-    /** RFC1918 / loopback only — keeps the QR token meaningful for non-LAN clients. */
+    /** RFC1918 / loopback / site-local — keeps the QR token meaningful for non-LAN clients. */
     static boolean isPrivateLan(InetAddress address){
         if(address==null)return false;
         if(address.isLoopbackAddress()||address.isAnyLocalAddress())return true;
-        byte[] bytes=address.getAddress();
-        if(bytes.length!=4)return false;
+        // Site-local covers typical IPv4 RFC1918 and many IPv4-mapped peer representations on Android.
+        if(address.isSiteLocalAddress())return true;
+        byte[] bytes=ipv4Bytes(address);
+        if(bytes==null)return false;
         int a=bytes[0]&0xff,b=bytes[1]&0xff;
         return a==10||(a==172&&b>=16&&b<=31)||(a==192&&b==168);
+    }
+    /** Returns the IPv4 octets, including from IPv4-mapped IPv6 addresses. */
+    static byte[] ipv4Bytes(InetAddress address){
+        if(address==null)return null;
+        byte[] bytes=address.getAddress();
+        if(bytes.length==4)return bytes;
+        if(bytes.length==16){
+            boolean mapped=true;
+            for(int i=0;i<10;i++)if(bytes[i]!=0){mapped=false;break;}
+            if(mapped&&(bytes[10]&0xff)==0xff&&(bytes[11]&0xff)==0xff)
+                return new byte[]{bytes[12],bytes[13],bytes[14],bytes[15]};
+        }
+        return null;
     }
     static String reason(int status){
         switch(status){case 200:return "OK";case 400:return "Bad Request";case 401:return "Unauthorized";case 403:return "Forbidden";case 404:return "Not Found";case 405:return "Method Not Allowed";case 408:return "Request Timeout";case 409:return "Conflict";case 411:return "Length Required";case 413:return "Payload Too Large";case 415:return "Unsupported Media Type";case 431:return "Request Header Fields Too Large";case 503:return "Service Unavailable";default:return "Internal Server Error";}
