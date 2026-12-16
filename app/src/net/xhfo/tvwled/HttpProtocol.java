@@ -90,6 +90,7 @@ final class HttpProtocol {
             boolean tokenOk=supplied!=null&&MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8),supplied.getBytes(StandardCharsets.UTF_8));
             if(tokenOk)return;
             if(companionOk)return;
+            if(request.path.equals("/api/input"))throw new Failure(401,"请重新配对后切换输入");
             // Companion apps on the same private LAN (e.g. MiTV Volume) may omit the
             // QR pairing code when they already target this TV's LAN address.
             if(isPrivateLan(client))return;

@@ -182,6 +182,7 @@ final class ConfigServer implements AutoCloseable {
         if(request.method.equals("GET")&&request.path.equals("/api/status")){
             JSONObject result=new JSONObject(AmbientService.status()).put("enabled",prefs.getBoolean("enabled",false)).put("autoStart",prefs.getBoolean("autoStart",true)).put("serverEnabled",prefs.getBoolean("serverEnabled",false)).put("connection",connection).put("serverUrl",pairingUrl(context))
                 .put("supportsConditionalSave",true).put("supportsSafeApply",true).put("supportsEditorSnapshot",true)
+                .put("supportsInputSwitch",InputSwitch.available(context))
                 .put("supportsCompanionPair",true).put("companionProtocol",CompanionTokens.PROTOCOL)
                 .put("tvInstanceId",CompanionTokens.instanceId(prefs));
             String raw=prefs.getString("layout","");if(!raw.isEmpty()){
@@ -195,6 +196,7 @@ final class ConfigServer implements AutoCloseable {
         }
         if(!request.method.equals("POST"))throw new HttpProtocol.Failure(405,"This API requires POST");
         String raw=new String(request.body,StandardCharsets.UTF_8);JSONObject body=raw.isEmpty()?new JSONObject():new JSONObject(raw);
+        if(request.path.equals("/api/input"))return InputSwitch.dispatch(context,body);
         if(request.path.equals("/api/config")){
             LayoutConfig layout=new LayoutConfig(raw);validateSourceFilter(layout,AmbientService.supportedSources());JSONObject preferences=body.optJSONObject("preferences");boolean autoStart=preferences==null?prefs.getBoolean("autoStart",true):preferences.optBoolean("autoStart",true);
             String fingerprint=saveConfiguration(prefs,layout,autoStart,expectedFingerprint(request,false));

@@ -64,7 +64,7 @@ public final class CompanionTokensContractTest {
         check(token.matches("[a-f0-9]{64}"),"companion token hex");
         check(paired.getString("tvInstanceId").equals(instance),"pair returns instance");
         check(CompanionTokens.verify(prefs,token),"verify accepts issued token");
-        check(!CompanionTokens.verify(prefs,"0".repeat(64)),"verify rejects wrong token");
+        check(!CompanionTokens.verify(prefs,new String(new char[64]).replace('\0','0')),"verify rejects wrong token");
         check(!CompanionTokens.verify(prefs,null),"verify rejects null");
 
         String stored=prefs.getString("companionClients","");

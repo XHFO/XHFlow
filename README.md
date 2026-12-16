@@ -156,6 +156,7 @@ API 由电视本机 8768 端口提供。浏览器配置页仍需二维码中的 
 
 | 路由 | 用途 |
 | --- | --- |
+| `POST /api/input` | 0.6.4 测试版。需伴侣或二维码凭证，提交如 `{"id":"24"}`，仅支持已识别的 HDMI 1/2、DP、USB-C。仅在状态返回 `supportsInputSwitch=true` 时使用。返回 accepted 后仍需读取 inputSource 确认，部分系统可能限制后台启动播放器。 |
 | `GET /api/status` | 请求状态、实际输出、暂停原因、已确认输入源、当前场景、电源回读、保存/活动配置指纹；含 `supportsCompanionPair` |
 | `GET /api/config` | 完整保存配置或 `null` |
 | `GET /api/editor` | 同一快照中的完整配置与保存指纹，供编辑器建立一致基线 |
@@ -173,6 +174,8 @@ API 由电视本机 8768 端口提供。浏览器配置页仍需二维码中的 
 当前编辑器使用 `If-Match` 避免静默覆盖其他页面的修改，冲突返回 HTTP 409。状态中的 `supportsConditionalSave`、`supportsSafeApply`、`supportsEditorSnapshot` 与 `supportsCompanionPair` 用于识别相应能力。Mac 伴侣自动配对需要 **0.6.3+** APK；连接不支持安全自动应用的旧版电视时会提示升级或手动应用，不以自动保存重新开启灯光。
 
 ## 验证
+
+0.6.4 测试版通过小米系统播放器切换外部输入。2026-12-17 使用独立包名和测试端口，在 Redmi 上验证了 USB-C → HDMI 2 → USB-C，未验证 HDMI 1 和 DP。安装前请核对签名，默认本地构建不保证可以覆盖 GitHub 0.6.3。
 
 0.6.3 起支持伴侣自动配对；0.6.2 及更早版本的更新与升级方式见 [版本说明](docs/RELEASE-0.6.2.md)。黑区过滤、黑位保护、静默恢复与条件灯控的真机记录，以及界面与自动保存的历史验证，见 [验证记录](docs/VALIDATION.md)。圆角、分组与兼容回退说明见 [界面调整说明](docs/UI-REFINEMENT.md)。
 
