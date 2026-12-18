@@ -32,6 +32,8 @@ jobs:
           sdkmanager --sdk_root="$sdk_root" "platforms;android-34" "build-tools;35.0.0"
       - name: Run web and host Java tests
         run: python3 scripts/test.py
+      - name: Verify release signing rules without secrets
+        run: python3 scripts/test_signing.py
       - name: Build and verify with an ephemeral local test key
-        run: python3 scripts/build.py
+        run: python3 scripts/build.py --test-signing
       # No private signing secrets, device access, artifact upload, or release publication.

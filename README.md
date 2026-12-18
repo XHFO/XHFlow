@@ -2,7 +2,9 @@
 
 让画面的色彩，延伸到屏幕之外。
 
-[下载 0.6.7 APK](https://github.com/XHFO/XHFlow/releases/tag/v0.6.7) · [升级前请先核对签名](docs/RELEASE-0.6.7.md) · [历史版本](https://github.com/XHFO/XHFlow/releases)
+**0.6.7 暂停公开下载，源码保留。** [签名与升级说明](docs/RELEASE-0.6.7.md) · [历史版本](https://github.com/XHFO/XHFlow/releases)
+
+已安装正式签名版的用户请保留现有应用，等待同一签名的后续更新。旧版 APK 无法覆盖当前安装。
 
 ![电视端界面](docs/images/tv-ui.png)
 
@@ -83,7 +85,7 @@ Yeelight 挂灯通过 SSDP（`239.255.255.250:1982`）发现，向设备的 5544
 
 ## 升级
 
-**公开的 0.6.0、0.6.2 和 0.6.3 无法直接覆盖升级到 0.6.7。** 这些安装包与本次发布使用的签名不同。请先在配置网页导出 JSON 并确认备份可用，再决定是否卸载旧版、安装新版并导入配置。卸载会清除应用数据，包括手动优先状态和配对记录，系统授权也需重新开启。同签名的 0.6.6 可直接升级。详见 [0.6.7 升级说明](docs/RELEASE-0.6.7.md)。
+**公开的 0.6.0、0.6.2 和 0.6.3 无法直接覆盖升级到 0.6.7。** 这些安装包与0.6.7 使用的签名不同。请先在配置网页导出 JSON 并确认备份可用，再决定是否卸载旧版、安装新版并导入配置。卸载会清除应用数据，包括手动优先状态和配对记录，系统授权也需重新开启。同签名的 0.6.6 可直接升级。详见 [0.6.7 升级说明](docs/RELEASE-0.6.7.md)。
 
 ## 从源码构建
 
@@ -97,12 +99,22 @@ sdkmanager "platforms;android-34" "build-tools;35.0.0"
 
 ```sh
 export ANDROID_SDK_ROOT=/path/to/android-sdk
-python3 scripts/build.py
+python3 scripts/build.py --test-signing
 ```
 
-输出为 `build/xh-flow.apk`。脚本使用官方 `platforms/android-34/android.jar` 和 `build-tools/35.0.0/`，编译资源和 Java、生成 DEX、对齐 APK、签名并验证签名；不连接或操作设备，也不发布文件。公开版本要求 Manifest 的 `android:debuggable=false`，脚本会检查源 Manifest 和最终 APK。
+本地测试输出为 `build/xh-flow-test.apk`。脚本使用 Android SDK 34 和 Build Tools 35.0.0 编译、对齐并验证安装包。测试密钥保存在被 Git 忽略的 `build/signing/` 中。删除该目录会生成新的测试密钥。测试包仅用于单独的测试环境。
 
-默认生成本地测试签名，保存在被忽略的 `build/signing/`，不会进入源码仓库。普通重复构建保留此签名；删除该目录会生成新的签名。需要持续升级时，应另行保管自己的私密签名文件，并通过环境变量提供：
+### 固定正式签名
+
+XH 光流使用包名 `net.xhfo.tvwled`。0.6.6 和 0.6.7 共用的正式证书 SHA-256 为 `d5022b83462165f54716ed5cc33ccc66d998cef0fbe871d04d0fe70dca479dda`。后续正式版必须沿用该证书对应的密钥，并递增 `versionCode`。APK 文件本身的 SHA-256 会随构建变化。
+
+发布者通过以下环境变量指定仓库外保管的原有密钥。默认构建会先校验证书，再签署临时文件并核对唯一签名、v2 和 v3 签名方案、包名、版本和非调试标记。全部通过后才写入 `build/xh-flow.apk`。缺少密钥或校验失败会终止构建。切勿发布此前遗留的 APK，也不要生成新密钥替代正式密钥。
+
+1. 在这个仓库中运行 `python3 scripts/build.py`。检查命令成功退出，再将本次产物复制到发布目录并按版本命名。
+2. 上传前执行 `python3 scripts/build.py --verify-release 发布目录/XHFlow-版本号.apk`。该检查无需私钥，请使用对应版本的源码。
+3. 核对发布附件、Mac 端随附 APK 和官网下载的文件 SHA-256 一致。更新 Mac 端的安装包摘要时，保留电视端正式证书指纹。
+
+自行维护分支可明确使用 `--custom-signing` 和自有密钥，输出为 `build/xh-flow-custom.apk`。请保留自己的签名以便更新个人安装。
 
 | 环境变量 | 用途 |
 | --- | --- |
@@ -111,9 +123,11 @@ python3 scripts/build.py
 | `XHFLOW_STORE_PASSWORD` | keystore 密码 |
 | `XHFLOW_KEY_PASSWORD` | 私钥密码，省略时沿用 keystore 密码 |
 
-密码通过环境变量交给签名工具，不写入脚本或配置文件。仓库不附带任何设备使用过的签名。
+密码通过环境变量交给签名工具，不写入脚本或配置文件。仓库只记录公开证书指纹，不包含私钥。
 
 ## 测试
+
+签名规则可用 `python3 scripts/test_signing.py` 验证，无需 Android SDK、密钥或电视。
 
 网页测试使用 Node.js 20+，无 npm 运行时依赖：
 
