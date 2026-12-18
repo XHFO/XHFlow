@@ -13,7 +13,7 @@ import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 
-/** User-enabled system binding host only: no events, windows, keys, gestures, or global actions. */
+/** Hosts background services. An authenticated input request can invoke HOME. No event, window, key or gesture access. */
 public final class GuardService extends AccessibilityService {
     private static volatile GuardService current;
     private static volatile boolean manualRequested;
@@ -46,6 +46,14 @@ public final class GuardService extends AccessibilityService {
         }
         @Override public void onNullBinding(ComponentName name){releaseBinding();}
     };
+    static boolean canGoHome(){
+        GuardService guard=current;
+        return guard!=null && guard.systemConnected;
+    }
+    static boolean goHome(){
+        GuardService guard=current;
+        return guard!=null && guard.systemConnected && guard.performGlobalAction(GLOBAL_ACTION_HOME);
+    }
     static boolean isConnected(){GuardService guard=current;return guard!=null&&guard.systemConnected&&guard.binding&&guard.host!=null&&guard.host.isAliveHost();}
     static boolean mayHost(Context context){
         SharedPreferences prefs=context.getSharedPreferences(AmbientService.PREFS,MODE_PRIVATE);

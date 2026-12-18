@@ -9,7 +9,8 @@ public class InputSwitchTest {
         DisplayEnvironment.Source[] inputs = {new DisplayEnvironment.Source("24","HDMI 2"),
             new DisplayEnvironment.Source("34","内置")};
         if (InputSwitch.target(new JSONObject().put("id","24"),inputs)!=24) throw new AssertionError();
-        for (Object id : new Object[]{"34","30","024",24,"",true}) {
+        if (InputSwitch.target(new JSONObject().put("id","34"),inputs)!=34) throw new AssertionError();
+        for (Object id : new Object[]{"99","30","024",24,"",true}) {
             try { InputSwitch.target(new JSONObject().put("id",id), inputs); throw new AssertionError(); }
             catch (HttpProtocol.Failure expected) { if (expected.status!=400) throw expected; }
         }

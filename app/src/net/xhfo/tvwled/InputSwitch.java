@@ -23,18 +23,22 @@ final class InputSwitch {
 
     static int target(JSONObject body, DisplayEnvironment.Source[] inputs) throws HttpProtocol.Failure {
         Object id = body.opt("id");
-        if (body.length() == 1 && ("23".equals(id) || "24".equals(id) || "29".equals(id) || "30".equals(id))) {
+        if (body.length() == 1 && ("23".equals(id) || "24".equals(id) || "29".equals(id) || "30".equals(id) || "34".equals(id))) {
             for (DisplayEnvironment.Source source : inputs)
                 if (source.id.equals(id)) return Integer.parseInt(source.id);
         }
-        throw new HttpProtocol.Failure(400,"请选择电视支持的外部输入");
+        throw new HttpProtocol.Failure(400,"请选择电视支持的输入");
     }
 
     static synchronized JSONObject dispatch(Context context, JSONObject body) throws Exception {
         int input = target(body, AmbientService.supportedSources());
-        if (!available(context)) throw new HttpProtocol.Failure(503,"系统播放器不可用");
+        if (input != 34 && !available(context)) throw new HttpProtocol.Failure(503,"系统播放器不可用");
         try {
-            context.startActivity(player().putExtra("input",input));
+            if (input == 34) {
+                if (!GuardService.goHome()) throw new HttpProtocol.Failure(503,"请启用 XH 光流后台守护后返回主页");
+            } else {
+                context.startActivity(player().putExtra("input",input));
+            }
         } catch (RuntimeException denied) {
             throw new HttpProtocol.Failure(503,"电视系统未允许切换输入");
         }

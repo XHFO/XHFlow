@@ -2,6 +2,8 @@ package net.xhfo.tvwled;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -37,12 +39,23 @@ final class ConfigServer implements AutoCloseable {
     private static volatile String connection="尚未检测WLED";
     private final Context context;
     private final String token;
+    private final String appVersion;
+    private final int appVersionCode;
     private final ThreadPoolExecutor workers=new ThreadPoolExecutor(2,4,30,TimeUnit.SECONDS,new ArrayBlockingQueue<>(8),r->new Thread(r,"TVWLED-http-worker"),new ThreadPoolExecutor.AbortPolicy());
     private final Map<String,String> assets=new HashMap<>();
     private volatile ServerSocket server;
     private final Set<Socket> clients=Collections.newSetFromMap(new ConcurrentHashMap<Socket,Boolean>());
     ConfigServer(Context context){
         this.context=context.getApplicationContext();token=pairingToken(context);
+        // The companion polls frequently. Read the installed version once per server lifetime.
+        PackageInfo info=null;
+        try{
+            info=context.getPackageManager().getPackageInfo(context.getPackageName(),0);
+        }catch(PackageManager.NameNotFoundException | RuntimeException unavailable){
+            Log.w(TAG,"Installed version unavailable");
+        }
+        appVersion=info==null?null:info.versionName;
+        appVersionCode=info==null?0:info.versionCode;
         assets.put("/","index.html");assets.put("/index.html","index.html");assets.put("/styles.css","styles.css");assets.put("/model.js","model.js");assets.put("/app.js","app.js");assets.put("/console.js","console.js");assets.put("/mark.svg","mark.svg");
     }
     static boolean isLive(){return live;}
@@ -174,6 +187,10 @@ final class ConfigServer implements AutoCloseable {
         }
         synchronized(CONFIG_LOCK){return configurationApi(request);}
     }
+    static void appendAppVersion(JSONObject result,String version,int code) throws org.json.JSONException {
+        if(version==null||version.trim().isEmpty()||code<=0)return;
+        result.put("appVersion",version.trim()).put("appVersionCode",code);
+    }
     private JSONObject configurationApi(HttpProtocol.Request request) throws Exception {
         SharedPreferences prefs=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE);
         if(request.method.equals("GET")&&request.path.equals("/api/config")){String raw=prefs.getString("layout","");return raw.isEmpty()?null:new JSONObject(raw);}
@@ -183,8 +200,10 @@ final class ConfigServer implements AutoCloseable {
             JSONObject result=new JSONObject(AmbientService.status()).put("enabled",prefs.getBoolean("enabled",false)).put("autoStart",prefs.getBoolean("autoStart",true)).put("serverEnabled",prefs.getBoolean("serverEnabled",false)).put("connection",connection).put("serverUrl",pairingUrl(context))
                 .put("supportsConditionalSave",true).put("supportsSafeApply",true).put("supportsEditorSnapshot",true)
                 .put("supportsInputSwitch",InputSwitch.available(context))
+                .put("supportsHomeSwitch",GuardService.canGoHome())
                 .put("supportsCompanionPair",true).put("companionProtocol",CompanionTokens.PROTOCOL)
                 .put("tvInstanceId",CompanionTokens.instanceId(prefs));
+            appendAppVersion(result,appVersion,appVersionCode);
             String raw=prefs.getString("layout","");if(!raw.isEmpty()){
                 LayoutConfig layout=new LayoutConfig(raw);result.put("savedAddress",layout.address).put("savedLedCount",layout.ledCount).put("savedConfigFingerprint",layout.fingerprint)
                     .put("pendingApply",!layout.fingerprint.equals(result.optString("appliedConfigFingerprint","")));
